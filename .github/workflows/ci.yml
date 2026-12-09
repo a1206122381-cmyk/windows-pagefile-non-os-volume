@@ -30,11 +30,15 @@ jobs:
       - name: Missing drive is a precondition failure (exit 2), not a crash
         shell: powershell
         run: |
-          & "$PWD\pagefile-non-os-volume.ps1" diagnose -Drive Z
-          if ($LASTEXITCODE -ne 2) { throw "expected exit 2 for a missing drive, got $LASTEXITCODE" }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PWD\pagefile-non-os-volume.ps1" diagnose -Drive Z
+          $code = $LASTEXITCODE
+          Write-Host "exit=$code"
+          if ($code -ne 2) { throw "expected exit 2 for a missing drive, got $code" }
 
       - name: Dry run needs no elevation and writes nothing
         shell: powershell
         run: |
-          & "$PWD\pagefile-non-os-volume.ps1" fix -Drive Z -Mode registry
-          if ($LASTEXITCODE -ne 2) { throw "expected exit 2 for a missing drive, got $LASTEXITCODE" }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PWD\pagefile-non-os-volume.ps1" fix -Drive Z -Mode registry
+          $code = $LASTEXITCODE
+          Write-Host "exit=$code"
+          if ($code -ne 2) { throw "expected exit 2 for a missing drive, got $code" }
