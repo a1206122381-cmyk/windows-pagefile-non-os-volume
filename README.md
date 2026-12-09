@@ -1,6 +1,7 @@
 # windows-pagefile-non-os-volume
 
-[![CI](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/ci.yml/badge.svg)](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/ci.yml)
+[![Tests](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/tests.yml/badge.svg)](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/tests.yml)
+[![Lint](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/lint.yml/badge.svg)](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/lint.yml)
 [![Release](https://img.shields.io/github/v/release/a1206122381-cmyk/windows-pagefile-non-os-volume)](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/releases)
 [![License](https://img.shields.io/github/license/a1206122381-cmyk/windows-pagefile-non-os-volume)](LICENSE)
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-5391FE?logo=powershell&logoColor=white)](#requirements-and-limits)
@@ -133,6 +134,16 @@ CI runs it on `windows-latest` with Pester 5+.
 * Backup of the original state is written to
   `C:\ProgramData\PagefileNonOsVolume\state.json`; `uninstall` restores from it.
 * The boot task logs to `C:\ProgramData\PagefileNonOsVolume\boot.log`.
+
+## Lint
+
+`lint.yml` runs [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer)
+with `PSScriptAnalyzerSettings.psd1` and fails on any Error or Warning. Four
+rules are deliberately switched off because they do not fit a console tool:
+`PSAvoidUsingWriteHost`, `PSUseShouldProcessForStateChangingFunctions`,
+`PSUseSingularNouns` and `PSReviewUnusedParameter` (script-scope parameters are
+consumed inside functions, which the analyser does not follow). Everything else
+is enforced.
 
 ## Requirements and limits
 

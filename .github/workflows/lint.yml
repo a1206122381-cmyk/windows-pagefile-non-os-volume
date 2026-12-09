@@ -1,0 +1,30 @@
+name: lint
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  psalint:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PSScriptAnalyzer
+        shell: powershell
+        run: |
+          Install-Module PSScriptAnalyzer -Force -SkipPublisherCheck -Scope CurrentUser
+
+      - name: Analyse the script
+        shell: powershell
+        run: |
+          Import-Module PSScriptAnalyzer
+          $findings = @(Invoke-ScriptAnalyzer -Path .\pagefile-non-os-volume.ps1 `
+            -Settings .\PSScriptAnalyzerSettings.psd1 -Severity Error, Warning)
+          if ($findings.Count -gt 0) {
+            $findings | Format-Table RuleName, Severity, Line, Message -AutoSize | Out-String | Write-Host
+            Write-Host "PSA_FINDINGS=$($findings.Count)"
+            exit 1
+          }
+          Write-Host "PSA_CLEAN"

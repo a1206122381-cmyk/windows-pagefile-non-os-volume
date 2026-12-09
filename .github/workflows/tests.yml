@@ -1,4 +1,4 @@
-name: ci
+name: tests
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  tests:
+  pester:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,17 +27,14 @@ jobs:
           if ($errors) { $errors | ForEach-Object { Write-Host $_.Message }; exit 1 }
           Write-Host "PARSE_OK (7)"
 
-      - name: Install Pester 5
+      - name: Run Pester 5 tests
         shell: powershell
         run: |
           Install-Module Pester -MinimumVersion 5.0 -Force -SkipPublisherCheck -Scope CurrentUser
           Import-Module Pester -MinimumVersion 5.0
-          "PESTER=" + (Get-Module Pester).Version.ToString()
-
-      - name: Run Pester tests
-        shell: powershell
-        run: |
-          $result = Invoke-Pester -Path .\tests -PassThru -Output Detailed
-          Write-Host ("TESTS: passed={0} failed={1} skipped={2}" -f $result.PassedCount, $result.FailedCount, $result.SkippedCount)
-          if ($result.FailedCount -gt 0) { exit 1 }
-          exit 0
+          $r = Invoke-Pester -Path .\tests -PassThru -Output Detailed
+          if ($r.FailedCount -gt 0) {
+            Write-Host "PESTER_FAILED=$($r.FailedCount)"
+            exit 1
+          }
+          Write-Host "PESTER_PASSED=$($r.PassedCount)"

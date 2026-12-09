@@ -189,15 +189,14 @@ function Get-BitLockerInfo {
     }
 }
 
-function Ensure-StateDir {
+function Initialize-StateDir {
     if (-not (Test-Path -LiteralPath $StateDir)) {
         New-Item -ItemType Directory -Path $StateDir -Force | Out-Null
     }
 }
 
 function Save-Backup {
-    param([int[]]$EntriesInitial, [string[]]$EntriesRaw)
-    Ensure-StateDir
+    Initialize-StateDir
     $backup = [ordered]@{
         CreatedAt    = (Get-Date).ToString('o')
         PoovExisted  = ($null -ne (Get-PoovValue))
@@ -434,8 +433,8 @@ function Install-BootTask {
     param([string]$Letter)
 
     $scriptPath = $MyInvocation.MyCommand.Path
-    $args = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$scriptPath`" -Command boot-run -Drive $Letter -InitialSizeMB $InitialSizeMB -MaximumSizeMB $MaximumSizeMB"
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $args
+    $taskArguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$scriptPath`" -Command boot-run -Drive $Letter -InitialSizeMB $InitialSizeMB -MaximumSizeMB $MaximumSizeMB"
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $taskArguments
     $trigger = New-ScheduledTaskTrigger -AtStartup
     $trigger.Delay = 'PT30S'
     $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
@@ -454,7 +453,7 @@ function Remove-BootTask {
 
 function Invoke-BootRun {
     param([string]$Letter)
-    Ensure-StateDir
+    Initialize-StateDir
     $log = Join-Path $StateDir 'boot.log'
     $stamp = (Get-Date).ToString('o')
     try {
@@ -472,7 +471,7 @@ function Invoke-BootRun {
 # --------------------------------------------------------------- diagnose ---
 
 function Invoke-Diagnose {
-    param([string]$Letter, [int]$Initial, [int]$Max)
+    param([string]$Letter)
 
     $sys = Get-SystemDrive
     $poov = Get-PoovValue
