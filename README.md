@@ -1,0 +1,146 @@
+# windows-pagefile-non-os-volume
+
+Windows silently stops honouring paging files located on non-OS volumes once
+BitLocker Drive Encryption has been used. System Properties keeps showing the
+entry, the registry keeps listing it, and no event is logged — the pagefile
+simply never appears after a reboot.
+
+This repository contains a single PowerShell script that diagnoses that state
+and offers two fixes, plus the notes needed to understand what is going on.
+
+```
+powershell -ExecutionPolicy Bypass -File .\pagefile-non-os-volume.ps1 diagnose
+```
+
+---
+
+## Symptom
+
+* You add `D:\pagefile.sys` in *System Properties → Advanced → Performance →
+  Virtual memory*, for example 4 GB – 32 GB.
+* `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PagingFiles`
+  lists both `c:\pagefile.sys` and `d:\pagefile.sys`.
+* After every reboot `Win32_PageFileUsage` reports only `C:\pagefile.sys`.
+  `D:\pagefile.sys` is never created, or is deleted again on the next boot.
+* No error in the event log. No dialog. Rebooting "a thousand times" changes
+  nothing.
+
+## Cause
+
+BitLocker Drive Encryption writes this registry value when it is enabled:
+
+```
+HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management
+    PagefileOnOsVolume = 1   (REG_DWORD)
+```
+
+Microsoft documents the behaviour in [BitLocker enables the PagefileOnOsVolume
+registry setting](https://learn.microsoft.com/en-us/troubleshoot/windows-server/data-security/bitlocker-enables-pagefileonossvolume-setting):
+when the value is `1`, Windows only creates a paging file on the OS volume and
+ignores every other entry in `PagingFiles`. Set it to `0` and non-OS volumes are
+honoured again.
+
+Two things make this hard to notice:
+
+1. Nothing in the UI reflects it — the D: entry stays visible.
+2. BDE may set the value back to `1` on a later boot (for example after enabling
+   BitLocker on another volume), so a manual fix can silently regress.
+
+The volume being encrypted is **not** the blocker. A BitLocker-encrypted data
+volume with auto-unlock enabled can host a paging file perfectly well; this was
+verified on the machine this tool was written on (Windows 11 24H2, XTS-AES 128,
+100 % encrypted, auto-unlock on).
+
+## Quick start
+
+```powershell
+# read-only report
+powershell -ExecutionPolicy Bypass -File .\pagefile-non-os-volume.ps1 diagnose
+
+# fix: lets the kernel honour the non-OS paging file again
+# run from an elevated PowerShell
+.\pagefile-non-os-volume.ps1 fix -Mode registry -Apply
+
+# reboot, then check
+.\pagefile-non-os-volume.ps1 verify
+```
+
+If `PagefileOnOsVolume` comes back as `1` on a later boot, use the boot-task
+mode instead. It installs a SYSTEM scheduled task that re-creates the paging
+file with `NtCreatePagingFile()` 30 seconds after every boot, so the kernel can
+be left in its BitLocker-chosen state:
+
+```powershell
+.\pagefile-non-os-volume.ps1 fix -Mode boottask -Apply
+```
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `diagnose` | Read-only. Prints config, live paging files, target volume, BitLocker state and a verdict. Exit `0` = healthy, `1` = configured but missing, `2` = precondition problem. |
+| `fix` | Without `-Apply`, prints the plan. With `-Apply` (elevated) it backs up the current state, ensures the paging-file entry, then applies `-Mode registry` or `-Mode boottask`. |
+| `verify` | Exit `0` if the target volume currently hosts a live paging file, `1` otherwise. Suitable for scripting after a reboot. |
+| `uninstall` | Removes the boot task and restores `PagefileOnOsVolume` from the backup. Add `-RemoveEntry` to also delete the paging-file entry. |
+| `boot-run` | Internal. Executed by the scheduled task; not meant to be called by hand. |
+
+Parameters: `-Drive D` (or `D:`), `-InitialSizeMB 2000`, `-MaximumSizeMB 50000`,
+`-Apply`, `-RemoveEntry`, `-Mode registry|boottask`.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success / verify passed |
+| 1 | Verify failed: paging file is configured but not live |
+| 2 | Precondition failed (volume missing, not NTFS, system volume, ...) |
+| 3 | Elevation required |
+
+## How it works
+
+* **registry mode** sets `PagefileOnOsVolume` to `0`. This is the same change
+  documented in the troubleshooting article and the same result as the
+  *PagefileOnOsVolume=0* answer found on Super User and Microsoft Q&A. It is the
+  cleanest fix, but BDE may re-enable the value later.
+* **boottask mode** registers the scheduled task `PagefileNonOsVolume`:
+  principal `SYSTEM`, trigger *at startup* with a 30 s delay, action
+  `powershell.exe -File <this script> -Command boot-run`. The task calls
+  `NtCreatePagingFile("\??\D:\pagefile.sys", ...)` through P/Invoke. Status
+  `0x00000000` means created; `0xC0000035` (`STATUS_OBJECT_NAME_COLLISION`)
+  means the file already existed, which is also fine.
+* Backup of the original state is written to
+  `C:\ProgramData\PagefileNonOsVolume\state.json`; `uninstall` restores from it.
+* The boot task logs to `C:\ProgramData\PagefileNonOsVolume\boot.log`.
+
+## Requirements and limits
+
+* Windows 10 or Windows 11, Windows PowerShell 5.1 or PowerShell 7.
+* `fix` and `uninstall` need an elevated shell; `diagnose` and `verify` run
+  unprivileged (BitLocker details then show as unavailable).
+* Target volume must be NTFS, fixed, and not the system volume.
+* Not tested on ReFS, Storage Spaces thin volumes, iSCSI volumes, or Windows
+  Server. Feedback is welcome.
+* The pagefile entry is written through WMI (`Win32_PageFileSetting`), which is
+  correct but requires a reboot to take effect. Nothing here changes the running
+  system's commit limit immediately.
+
+## Safety
+
+* A paging file on an **unencrypted** volume is readable by anyone who can read
+  the disk, and a paging file contains memory contents. Keep the volume
+  encrypted, or do not put a pagefile on it.
+* `fix` backs up `PagefileOnOsVolume` and `PagingFiles` before changing either.
+  `uninstall` puts them back.
+* Both `fix` and `uninstall` are dry runs unless `-Apply` is passed.
+
+## Verified on
+
+Windows 11 24H2 (build 26100), 16 GB RAM, C: 400 GB (BitLocker, TPM + PIN) and
+D: 551 GB (BitLocker XTS-AES 128, auto-unlock). Before: `PagefileOnOsVolume=1`,
+D: entry configured but never created after any reboot.
+After `fix -Mode registry -Apply` and a reboot: `D:\pagefile.sys` was created at
+boot with the configured initial size and grows on demand, exactly like C:.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

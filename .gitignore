@@ -1,0 +1,9 @@
+# logs and local state
+*.log
+state.json
+
+# editor / OS noise
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
