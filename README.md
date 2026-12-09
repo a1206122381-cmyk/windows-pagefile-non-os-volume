@@ -10,17 +10,32 @@
 
 [中文说明 / 中文文档](README.zh-CN.md)
 
-Windows silently stops honouring paging files located on non-OS volumes once
-BitLocker Drive Encryption has been used. System Properties keeps showing the
-entry, the registry keeps listing it, and no event is logged — the pagefile
-simply never appears after a reboot.
+> **You set `D:\pagefile.sys`, rebooted, and Windows still only uses
+> `C:\pagefile.sys`. No error, no warning — the setting just does nothing.**
+>
+> This is a known BitLocker side effect: enabling BitLocker writes
+> `PagefileOnOsVolume=1`, and with that value the kernel only creates a paging
+> file on the OS volume. One command tells you whether that is your case, one
+> command fixes it.
 
-This repository contains a single PowerShell script that diagnoses that state
-and offers two fixes, plus the notes needed to understand what is going on.
+**30-second check** — no admin rights needed:
 
 ```
 powershell -ExecutionPolicy Bypass -File .\pagefile-non-os-volume.ps1 diagnose
 ```
+
+If it prints `PagefileOnOsVolume : 1`, both `C:` and `D:` in `PagingFiles`, and
+only C: in the live list, this is your bug — see [Quick start](#quick-start).
+
+**This is for you if** you configured a paging file on a second NTFS volume and
+it never appears, on a Windows 10/11 machine that has (or once had) BitLocker
+enabled. **This is not** a fix for "pagefile disabled by group policy", "disk
+full", ReFS, or Storage Spaces thin volumes.
+
+This repository is one PowerShell script plus notes: the mechanism, a read-only
+diagnosis, and two fixes (registry, or a boot task for machines where BitLocker
+re-enables the value). Both fixes are dry-run by default and back up the
+original state before touching anything.
 
 ---
 
