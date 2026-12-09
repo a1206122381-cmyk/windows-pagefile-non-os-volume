@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/ci.yml/badge.svg)](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/ci.yml)
 
+[中文说明 / 中文文档](README.zh-CN.md)
+
 Windows silently stops honouring paging files located on non-OS volumes once
 BitLocker Drive Encryption has been used. System Properties keeps showing the
 entry, the registry keeps listing it, and no event is logged — the pagefile
