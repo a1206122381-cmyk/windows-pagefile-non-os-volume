@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  syntax:
+  tests:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,20 +27,17 @@ jobs:
           if ($errors) { $errors | ForEach-Object { Write-Host $_.Message }; exit 1 }
           Write-Host "PARSE_OK (7)"
 
-      - name: Missing drive is a precondition failure (exit 2), not a crash
+      - name: Install Pester 5
         shell: powershell
         run: |
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PWD\pagefile-non-os-volume.ps1" diagnose -Drive Z
-          $code = $LASTEXITCODE
-          Write-Host "exit=$code"
-          if ($code -ne 2) { throw "expected exit 2 for a missing drive, got $code" }
-          exit 0
+          Install-Module Pester -MinimumVersion 5.0 -Force -SkipPublisherCheck -Scope CurrentUser
+          Import-Module Pester -MinimumVersion 5.0
+          "PESTER=" + (Get-Module Pester).Version.ToString()
 
-      - name: Dry run needs no elevation and writes nothing
+      - name: Run Pester tests
         shell: powershell
         run: |
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PWD\pagefile-non-os-volume.ps1" fix -Drive Z -Mode registry
-          $code = $LASTEXITCODE
-          Write-Host "exit=$code"
-          if ($code -ne 2) { throw "expected exit 2 for a missing drive, got $code" }
+          $result = Invoke-Pester -Path .\tests -PassThru -Output Detailed
+          Write-Host ("TESTS: passed={0} failed={1} skipped={2}" -f $result.PassedCount, $result.FailedCount, $result.SkippedCount)
+          if ($result.FailedCount -gt 0) { exit 1 }
           exit 0

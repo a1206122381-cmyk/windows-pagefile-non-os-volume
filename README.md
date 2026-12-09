@@ -1,6 +1,11 @@
 # windows-pagefile-non-os-volume
 
 [![CI](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/ci.yml/badge.svg)](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/a1206122381-cmyk/windows-pagefile-non-os-volume)](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/releases)
+[![License](https://img.shields.io/github/license/a1206122381-cmyk/windows-pagefile-non-os-volume)](LICENSE)
+[![PowerShell](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-5391FE?logo=powershell&logoColor=white)](#requirements-and-limits)
+[![Windows 11](https://img.shields.io/badge/tested%20on-Windows%2011%2024H2-0078D6?logo=windows11&logoColor=white)](#verified-on)
+[![Last commit](https://img.shields.io/github/last-commit/a1206122381-cmyk/windows-pagefile-non-os-volume)](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/commits/main)
 
 [中文说明 / 中文文档](README.zh-CN.md)
 
@@ -90,6 +95,19 @@ be left in its BitLocker-chosen state:
 
 Parameters: `-Drive D` (or `D:`), `-InitialSizeMB 2000`, `-MaximumSizeMB 50000`,
 `-Apply`, `-RemoveEntry`, `-Mode registry|boottask`.
+
+## Tests
+
+```powershell
+Invoke-Pester -Path tests -Output Detailed
+```
+
+The suite covers the pure helpers (drive-letter parsing, drive-type names,
+NTSTATUS formatting and hints, `PagingFiles` parsing) and the exit-code
+contract of every command (`diagnose`, `verify` and a dry-run `fix` must exit
+`2`/`1`/`2` for a missing volume; `fix` must refuse the system volume; nothing
+writes to the registry). It needs no elevation and touches no configuration.
+CI runs it on `windows-latest` with Pester 5+.
 
 ## Exit codes
 

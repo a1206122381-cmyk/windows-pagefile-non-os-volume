@@ -332,21 +332,29 @@ public static class PagefileNative
 
 function Format-NtStatus {
     param([int]$Status)
-    $u = [uint32]$Status
+    # NtCreatePagingFile returns a signed NTSTATUS (for example -1073741771).
+    # Normalise through int64: a direct [uint32] cast overflows on PowerShell 5.1.
+    $u = [uint32](([int64]$Status) -band 4294967295)
+    $hex = '0x{0:X8}' -f $u
     if ($u -eq 0) { return '0x00000000 (success)' }
-    if ($u -eq 0xC0000035) { return '0xC0000035 (already exists)' }
-    return ('0x{0:X8}' -f $u)
+    # Compare the hex text: Windows PowerShell parses 0xC0000035 as a negative
+    # int32, so comparing that literal against a uint32 silently never matches.
+    if ($hex -eq '0xC0000035') { return "$hex (already exists)" }
+    return $hex
 }
 
 function Get-NtStatusHint {
     param([int]$Status)
-    $u = [uint32]$Status
+    $u = [uint32](([int64]$Status) -band 4294967295)
+    # Compare the numeric status: 0xC00000xx literals parse as negative int32 in
+    # Windows PowerShell, so they never equal a uint32. The decimals below are
+    # 0xC0000035 / 33 / 43 / 13 / 22.
     switch ($u) {
-        0xC0000035 { return 'A paging file already exists on that volume; nothing to do.' }
-        0xC0000033 { return 'Invalid path. Use <letter>:\pagefile.sys.' }
-        0xC0000043 { return 'Sharing violation: the paging file may be in use.' }
-        0xC0000013 { return 'Not enough space for the requested size.' }
-        0xC0000022 { return 'Access denied. Run the elevated shell and retry.' }
+        3221225525 { return 'A paging file already exists on that volume; nothing to do.' }
+        3221225523 { return 'Invalid path. Use <letter>:\pagefile.sys.' }
+        3221225539 { return 'Sharing violation: the paging file may be in use.' }
+        3221225491 { return 'Not enough space for the requested size.' }
+        3221225506 { return 'Access denied. Run the elevated shell and retry.' }
         default    { return 'See https://learn.microsoft.com/en-us/openspecs/windows_protocols/ for NTSTATUS values.' }
     }
 }
@@ -614,6 +622,10 @@ function Invoke-Uninstall {
 }
 
 # ---------------------------------------------------------------- dispatch --
+
+# Dot-sourcing (used by the Pester suite) only loads the function definitions.
+# Never run a command or call exit/return from the caller's session in that case.
+if ($MyInvocation.InvocationName -eq '.') { return }
 
 try {
     $letter = Get-DriveLetter -Value $Drive
