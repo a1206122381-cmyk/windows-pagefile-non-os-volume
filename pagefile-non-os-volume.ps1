@@ -163,6 +163,18 @@ function Get-TargetVolumeInfo {
     }
 }
 
+function Get-DriveTypeName {
+    param([int]$Type)
+    switch ($Type) {
+        2 { 'removable' }
+        3 { 'fixed' }
+        4 { 'network' }
+        5 { 'cdrom' }
+        6 { 'ramdisk' }
+        default { "type $Type" }
+    }
+}
+
 function Get-BitLockerInfo {
     param([string]$Letter)
     try {
@@ -487,9 +499,16 @@ function Invoke-Diagnose {
     if ($null -eq $vol) {
         Write-Host "  <not found>"
     } else {
-        Write-Host ("  filesystem {0}, type {1}, free {2} GB of {3} GB" -f $vol.FileSystem, $vol.DriveType, $vol.FreeGB, $vol.SizeGB)
+        Write-Host ("  filesystem {0}, {1}, free {2} GB of {3} GB" -f $vol.FileSystem, (Get-DriveTypeName -Type $vol.DriveType), $vol.FreeGB, $vol.SizeGB)
     }
-    Write-Host ("  BitLocker  : {0}" -f $(if ($null -eq $bl) { '<unavailable>' } else { "protection=$($bl.ProtectionStatus), status=$($bl.VolumeStatus), method=$($bl.EncryptionMethod)" }))
+    $blText = if ($null -ne $bl) {
+        "protection=$($bl.ProtectionStatus), status=$($bl.VolumeStatus), method=$($bl.EncryptionMethod)"
+    } elseif (-not $admin) {
+        'requires elevation (run diagnose from an elevated shell)'
+    } else {
+        'not reported by this Windows edition'
+    }
+    Write-Host ("  BitLocker  : {0}" -f $blText)
     Write-Host ""
 
     $targetPath = ("{0}:\pagefile.sys" -f $Letter)

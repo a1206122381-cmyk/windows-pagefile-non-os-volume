@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  syntax:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parse with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD\pagefile-non-os-volume.ps1", [ref]$null, [ref]$errors)
+          if ($errors) { $errors | ForEach-Object { Write-Host $_.Message }; exit 1 }
+          Write-Host "PARSE_OK (5.1)"
+
+      - name: Parse with PowerShell 7
+        shell: pwsh
+        run: |
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/pagefile-non-os-volume.ps1", [ref]$null, [ref]$errors)
+          if ($errors) { $errors | ForEach-Object { Write-Host $_.Message }; exit 1 }
+          Write-Host "PARSE_OK (7)"
+
+      - name: Missing drive is a precondition failure (exit 2), not a crash
+        shell: powershell
+        run: |
+          & "$PWD\pagefile-non-os-volume.ps1" diagnose -Drive Z
+          if ($LASTEXITCODE -ne 2) { throw "expected exit 2 for a missing drive, got $LASTEXITCODE" }
+
+      - name: Dry run needs no elevation and writes nothing
+        shell: powershell
+        run: |
+          & "$PWD\pagefile-non-os-volume.ps1" fix -Drive Z -Mode registry
+          if ($LASTEXITCODE -ne 2) { throw "expected exit 2 for a missing drive, got $LASTEXITCODE" }

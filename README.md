@@ -1,5 +1,7 @@
 # windows-pagefile-non-os-volume
 
+[![CI](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/ci.yml/badge.svg)](https://github.com/a1206122381-cmyk/windows-pagefile-non-os-volume/actions/workflows/ci.yml)
+
 Windows silently stops honouring paging files located on non-OS volumes once
 BitLocker Drive Encryption has been used. System Properties keeps showing the
 entry, the registry keeps listing it, and no event is logged — the pagefile
@@ -132,6 +134,24 @@ Parameters: `-Drive D` (or `D:`), `-InitialSizeMB 2000`, `-MaximumSizeMB 50000`,
 * `fix` backs up `PagefileOnOsVolume` and `PagingFiles` before changing either.
   `uninstall` puts them back.
 * Both `fix` and `uninstall` are dry runs unless `-Apply` is passed.
+
+## Troubleshooting
+
+* **The D: paging file disappears after every reboot, silently.** That is this
+  bug. `diagnose` prints `PagefileOnOsVolume`; if it is `1`, that is the cause.
+* **`Test-Path D:\pagefile.sys` returns `False` although the file exists.**
+  The memory manager holds the file open exclusively, so ordinary existence
+  checks lie. Use `Win32_PageFileUsage` — `verify` does exactly that.
+* **System Properties still shows the entry, so the setting was applied.**
+  The dialog shows configuration, not whether the file was created. Trust
+  `Win32_PageFileUsage`.
+* **`ExistingPageFiles` lists D:, yet the file is missing.** That value is
+  partly derived from `PagingFiles`; it is not evidence of a live pagefile.
+* **Registry mode works for a while, then breaks again.** BDE re-applied
+  `PagefileOnOsVolume=1` (typically after enabling encryption on another
+  volume). Switch to `fix -Mode boottask -Apply`.
+* **Boot-task mode logs `0xC0000035`.** `STATUS_OBJECT_NAME_COLLISION` means
+  the file already existed — success, not a failure.
 
 ## Verified on
 
